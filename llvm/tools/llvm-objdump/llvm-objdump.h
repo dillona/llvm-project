@@ -9,6 +9,7 @@
 #ifndef LLVM_TOOLS_LLVM_OBJDUMP_LLVM_OBJDUMP_H
 #define LLVM_TOOLS_LLVM_OBJDUMP_LLVM_OBJDUMP_H
 
+#include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/StringSet.h"
 #include "llvm/DebugInfo/DIContext.h"
 #include "llvm/MC/MCDisassembler/MCDisassembler.h"
@@ -109,7 +110,8 @@ public:
   void printSymbol(const object::SymbolRef &Symbol,
                    ArrayRef<object::VersionEntry> SymbolVersions,
                    StringRef FileName, StringRef ArchiveName,
-                   StringRef ArchitectureName, bool DumpDynamic);
+                   StringRef ArchitectureName, bool DumpDynamic,
+                   const SmallDenseSet<object::SectionRef> *SelectedSections);
   void printRelocations();
 };
 

@@ -3108,10 +3108,21 @@ void Dumper::printSymbolTable(StringRef ArchiveName, StringRef ArchitectureName,
 
   const StringRef FileName = O.getFileName();
 
+  SmallDenseSet<SectionRef> MatchingSections;
+  const SmallDenseSet<SectionRef> *SelectedSections = nullptr;
+  if (O.isELF() && !FilterSections.empty()) {
+    // Look up sections independently of their symbols for missing-section
+    // warnings.
+    for (const SectionRef &Section : ToolSectionFilter(O))
+      MatchingSections.insert(Section);
+    SelectedSections = &MatchingSections;
+  }
+
   if (!DumpDynamic) {
     outs() << "\nSYMBOL TABLE:\n";
     for (auto I = O.symbol_begin(); I != O.symbol_end(); ++I)
-      printSymbol(*I, {}, FileName, ArchiveName, ArchitectureName, DumpDynamic);
+      printSymbol(*I, {}, FileName, ArchiveName, ArchitectureName, DumpDynamic,
+                  SelectedSections);
     return;
   }
 
@@ -3134,13 +3145,14 @@ void Dumper::printSymbolTable(StringRef ArchiveName, StringRef ArchitectureName,
   }
   for (auto &Sym : Symbols)
     printSymbol(Sym, *SymbolVersionsOrErr, FileName, ArchiveName,
-                ArchitectureName, DumpDynamic);
+                ArchitectureName, DumpDynamic, SelectedSections);
 }
 
 void Dumper::printSymbol(const SymbolRef &Symbol,
                          ArrayRef<VersionEntry> SymbolVersions,
                          StringRef FileName, StringRef ArchiveName,
-                         StringRef ArchitectureName, bool DumpDynamic) {
+                         StringRef ArchitectureName, bool DumpDynamic,
+                         const SmallDenseSet<SectionRef> *SelectedSections) {
   const MachOObjectFile *MachO = dyn_cast<const MachOObjectFile>(&O);
   Expected<uint64_t> AddrOrErr = Symbol.getAddress();
   if (!AddrOrErr) {
@@ -3164,6 +3176,9 @@ void Dumper::printSymbol(const SymbolRef &Symbol,
                                  ? O.section_end()
                                  : unwrapOrError(Symbol.getSection(), FileName,
                                                  ArchiveName, ArchitectureName);
+  if (SelectedSections &&
+      (Section == O.section_end() || !SelectedSections->contains(*Section)))
+    return;
 
   uint64_t Address = *AddrOrErr;
   if (Section != O.section_end() && shouldAdjustVA(*Section))
@@ -4109,6 +4124,7 @@ int llvm_objdump_main(int argc, char **argv, const llvm::ToolContext &) {
   }
 
   DisasmSymbolSet.insert_range(DisassembleSymbols);
+  FoundSectionSet.clear();
 
   llvm::for_each(InputFilenames, dumpInput);
 

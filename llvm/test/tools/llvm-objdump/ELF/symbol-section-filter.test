@@ -1,0 +1,46 @@
+## Check that -j selects symbols from the requested ELF sections.
+# RUN: yaml2obj -DTABLE=Symbols %s -o %t.o
+# RUN: yaml2obj -DTABLE=DynamicSymbols %s -o %t.so
+# RUN: llvm-objdump -t -j .text %t.o 2>&1 | FileCheck %s \
+# RUN:   --check-prefixes=TABLE,TEXT --implicit-check-not=warning:
+# RUN: llvm-objdump -T -j .data %t.so 2>&1 | FileCheck %s \
+# RUN:   --check-prefixes=TABLE,DATA --implicit-check-not=warning:
+# RUN: llvm-objdump -T -j .text -j .data %t.so 2>&1 | FileCheck %s \
+# RUN:   --check-prefixes=TABLE,TEXT,DATA --implicit-check-not=warning:
+# RUN: llvm-objdump -t -j .empty %t.o 2>&1 | FileCheck %s \
+# RUN:   --check-prefix=TABLE --implicit-check-not=warning:
+# RUN: llvm-objdump -t -j .missing %t.o 2>&1 | FileCheck %s \
+# RUN:   --check-prefix=MISSING --implicit-check-not=sym_
+
+# TABLE: SYMBOL TABLE:
+# TEXT-NEXT: {{.*}} .text {{.*}} sym_text
+# DATA-NEXT: {{.*}} .data {{.*}} sym_data
+# TABLE-NOT: {{.}}
+
+# MISSING: warning: section '.missing' mentioned in a -j/--section option, but not found in any input file
+
+--- !ELF
+FileHeader:
+  Class: ELFCLASS64
+  Data:  ELFDATA2LSB
+  Type:  ET_DYN
+  Machine: EM_X86_64
+Sections:
+  - Name: .text
+    Type: SHT_PROGBITS
+  - Name: .data
+    Type: SHT_PROGBITS
+  - Name: .empty
+    Type: SHT_PROGBITS
+[[TABLE]]:
+  - Name:    sym_text
+    Binding: STB_GLOBAL
+    Section: .text
+  - Name:    sym_data
+    Binding: STB_GLOBAL
+    Section: .data
+  - Name:    sym_absolute
+    Binding: STB_GLOBAL
+    Index:   SHN_ABS
+  - Name:    sym_undefined
+    Binding: STB_GLOBAL

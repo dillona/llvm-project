@@ -638,6 +638,10 @@ Makes programs 10x faster by doing Special New Thing.
   memory-backed files rather than shm_open. This means subprocess mode now
   requires Linux 3.17 or newer.
 
+* `llvm-objdump -j` (`--section`) now limits ELF symbol table output from `-t`
+  and `-T` to symbols in the selected sections.
+  ([ClangBuiltLinux #859](https://github.com/ClangBuiltLinux/linux/issues/859))
+
 ### Changes to LLDB
 
 * `platform.plugin.wasm.runtime-args` now precede the port argument on the Wasm
